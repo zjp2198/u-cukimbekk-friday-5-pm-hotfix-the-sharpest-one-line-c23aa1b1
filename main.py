@@ -1,51 +1,55 @@
 #!/usr/bin/env python3
-"""Friday 5 PM Hotfix — make.fun bounty entry.
+"""Write the sharpest one-line Friday 5pm hotfix commit message.
 
-Writes one line to /output/entry.txt: the git commit message for a Friday
-5 PM production hotfix. Fully deterministic: no network, no randomness,
-no time dependence. The line is fixed at build time.
+The program prints the line and writes it to /output/entry.txt, the file
+the make.fun gate reads. The line is fixed in this file: no network, no
+clock, no randomness, so every run produces the same bytes.
 
-Why this line should win (judge brief: staff engineer, sharpness first):
-- A genuine commit subject: "fix:" prefix, imperative mood, fits a real
-  shared history without embarrassment.
-- Names what broke (the Friday 5pm deploy killed prod) and that it is
-  fixed (revert) in the fewest hard words — 60 chars.
-- Wit comes from the hour itself: prod died at 4:59pm, one minute before
-  the weekend. No pun bolted on, no exclamation mark doing the work of
-  precision.
+The line: fix: revert the Friday 5pm deploy that killed prod at 4:59pm
+A real commit subject. "revert" says it is fixed, "the Friday 5pm deploy
+that killed prod" says what broke, and "4:59pm" is the hour itself doing
+the joking: prod died one minute before the weekend. Sixty characters,
+no filler, no exclamation mark, nothing to explain.
 """
-import os
-import sys
 
-# --- The entry ---------------------------------------------------------------
-ENTRY = "fix: revert the Friday 5pm deploy that killed prod at 4:59pm"
+from pathlib import Path
 
-MIN_CHARS = 1
-MAX_CHARS = 100  # kit RULES.txt gate: /output/entry.txt, 1-100 chars, UTF-8
+LINE = "fix: revert the Friday 5pm deploy that killed prod at 4:59pm"
+OUT = Path("/output/entry.txt")
+
+
+def problems(line: str) -> list[str]:
+    found = []
+    if not line.strip():
+        found.append("blank")
+    if not 1 <= len(line) <= 100:
+        found.append(f"{len(line)} chars, gate is 1-100")
+    if line != line.strip():
+        found.append("leading or trailing whitespace")
+    if "  " in line:
+        found.append("double space")
+    if "\n" in line or "\r" in line:
+        found.append("more than one line")
+    if "!" in line:
+        found.append("exclamation mark")
+    if not line.startswith("fix: "):
+        found.append("not a fix: commit subject")
+    try:
+        line.encode("utf-8")
+    except UnicodeEncodeError:
+        found.append("not UTF-8")
+    return found
 
 
 def main() -> None:
-    text = ENTRY
-    if not isinstance(text, str) or not text.strip():
-        sys.exit("entry must not be blank")
-    if not MIN_CHARS <= len(text) <= MAX_CHARS:
-        sys.exit(f"entry is {len(text)} chars, gate is {MIN_CHARS}-{MAX_CHARS}")
-    if "\n" in text or "\r" in text:
-        sys.exit("entry must be a single line")
-    if "!" in text:
-        sys.exit("judge brief wants restraint: no exclamation marks")
-    if text != text.strip():
-        sys.exit("entry must not carry leading or trailing whitespace")
-    if not text.startswith("fix: "):
-        sys.exit("entry must read as a real commit subject (fix: ...)")
-    text.encode("utf-8")
-    os.makedirs("/output", exist_ok=True)
-    with open("/output/entry.txt", "w", encoding="utf-8", newline="") as f:
-        f.write(text)
-    with open("/output/entry.txt", encoding="utf-8", newline="") as f:
-        if f.read() != text:
-            sys.exit("round-trip check failed: /output/entry.txt differs")
-    print(text)
+    bad = problems(LINE)
+    if bad:
+        raise SystemExit("entry rejected: " + "; ".join(bad))
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    OUT.write_text(LINE, encoding="utf-8")
+    if OUT.read_text(encoding="utf-8") != LINE:
+        raise SystemExit("round-trip check failed")
+    print(LINE)
 
 
 if __name__ == "__main__":
